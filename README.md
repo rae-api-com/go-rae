@@ -81,6 +81,46 @@ if err != nil {
 fmt.Printf("Palabra del día: %s\n", randomWord)
 ```
 
+La longitud de la palabra aleatoria se acota con opciones:
+
+```go
+word, err := client.Random(ctx, rae.WithMinLength(4), rae.WithMaxLength(6))
+```
+
+### Consultar el Lemario
+
+```go
+// Lemas de 4 letras con la forma c_s_ ("_" es una letra, "*" varias)
+page, err := client.Lemario(ctx, rae.LemarioQuery{
+	Pattern:    "c_s_",
+	Length:     4,
+	Difficulty: rae.DifficultyEasy,
+	Limit:      50,
+})
+if err != nil {
+	log.Fatal(err)
+}
+for _, w := range page.Words {
+	fmt.Println(w.Word, w.Difficulty)
+}
+
+// Un lema al azar con los mismos filtros
+word, err := client.LemarioRandom(ctx, rae.LemarioQuery{Pattern: "*ción"})
+```
+
+### Comprobar si una Palabra Existe
+
+```go
+// Hasta 100 palabras por llamada. Acepta formas conjugadas y plurales.
+existences, err := client.Exists(ctx, "arbol", "gatos", "zzz")
+if err != nil {
+	log.Fatal(err)
+}
+for _, e := range existences {
+	fmt.Println(e.Query, e.Exists, e.Word, e.Lemma) // arbol true árbol true
+}
+```
+
 ### Obtener Palabra Diaria
 
 ```go
@@ -166,6 +206,10 @@ type Meaning struct {
 | `Word(ctx, word)`     | Busca una palabra específica  | `client.Word(ctx, "casa")`   |
 | `GetRandom(ctx, env)` | Obtiene una palabra aleatoria | `rae.GetRandom(ctx, "prod")` |
 | `GetDaily(ctx, env)`  | Obtiene la palabra del día    | `rae.GetDaily(ctx, "prod")`  |
+| `Random(ctx, opts...)` | Palabra aleatoria con longitud acotada | `client.Random(ctx, rae.WithMinLength(5))` |
+| `Lemario(ctx, query)` | Lista lemas por patrón, longitud y dificultad | `client.Lemario(ctx, rae.LemarioQuery{Pattern: "*ción"})` |
+| `LemarioRandom(ctx, query)` | Un lema al azar con los mismos filtros | `client.LemarioRandom(ctx, rae.LemarioQuery{Length: 5})` |
+| `Exists(ctx, words...)` | Dice si cada palabra existe y su grafía oficial | `client.Exists(ctx, "arbol")` |
 
 ### Opciones de Configuración
 

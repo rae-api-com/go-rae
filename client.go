@@ -12,14 +12,16 @@ import (
 )
 
 type Client struct {
-	timeout time.Duration
-	version string
+	timeout  time.Duration
+	version  string
+	endpoint *withttp.Endpoint
 }
 
 func New(opts ...ClientOption) *Client {
 	cli := &Client{
-		timeout: 5 * time.Second,
-		version: "dev",
+		timeout:  5 * time.Second,
+		version:  "dev",
+		endpoint: raeApi,
 	}
 
 	for _, opt := range opts {
@@ -49,11 +51,11 @@ func (c *Client) Word(ctx context.Context, word string) (WordEntry, error) {
 	return res.Data, nil
 }
 
-func (c *Client) Random(ctx context.Context) (string, error) {
+func (c *Client) Random(ctx context.Context, opts ...RandomOption) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	res, err := GetRandom(ctx, c.version)
+	res, err := getRandom(ctx, c.endpoint, c.version, opts)
 
 	if err != nil {
 		return "", err
@@ -151,17 +153,44 @@ func GetDaily(
 func GetRandom(
 	ctx context.Context,
 	version string,
+	opts ...RandomOption,
 ) (*WordResponse, error) {
+	return getRandom(ctx, raeApi, version, opts)
+}
+
+func getRandom(
+	ctx context.Context,
+	endpoint *withttp.Endpoint,
+	version string,
+	opts []RandomOption,
+) (*WordResponse, error) {
+	values := url.Values{}
+	for _, opt := range opts {
+		opt(values)
+	}
+
 	call := withttp.NewCall[*WordResponse](withttp.Fasthttp()).
 		URI("/random").
+		Request(rawQuery(values)).
 		Method(http.MethodGet).
 		Header("User-Agent", fmt.Sprintf("rae-api/%s See https://rae-api.com", version), false).
 		ParseJSON().
 		ExpectedStatusCodes(http.StatusOK)
 
-	err := call.CallEndpoint(ctx, raeApi)
+	err := call.CallEndpoint(ctx, endpoint)
 
 	return call.BodyParsed, err
+}
+
+// rawQuery sets the whole query string of a request. Unlike Call.Query it
+// keeps the repeated keys of values.
+func rawQuery(values url.Values) withttp.ReqOption {
+	return withttp.ReqOptionFunc(func(req withttp.Request) error {
+		u := req.URL()
+		u.RawQuery = values.Encode()
+		req.SetURL(u)
+		return nil
+	})
 }
 
 func GetSearch(
